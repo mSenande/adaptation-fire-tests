@@ -75,7 +75,7 @@ body {
   display: block;
 }
 
-/* Row 1: brand + actions (cost, methodology). Row 2: the map
+/* Row 1: brand + actions (cost, methodology, language). Row 2: the map
    controls, forced onto their own line via flex-basis: 100%. */
 .controls {
   order: 2;
@@ -172,6 +172,18 @@ body {
   border-color: var(--accent);
 }
 
+.lang-switch {
+  font-size: 13px;
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.lang-switch:hover {
+  border-color: var(--accent);
+}
 
 .info-icon {
   display: inline-flex;
