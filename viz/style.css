@@ -75,11 +75,24 @@ body {
   display: block;
 }
 
+/* Row 1: brand + actions (cost, methodology). Row 2: the map
+   controls, forced onto their own line via flex-basis: 100%. */
 .controls {
+  order: 2;
+  flex-basis: 100%;
   display: flex;
   flex-wrap: wrap;
   align-items: center;
   gap: 16px;
+}
+
+.actions {
+  order: 1;
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  margin-left: auto;
 }
 
 .controls label {
@@ -140,6 +153,36 @@ body {
 
 #cost-effectiveness-btn:hover {
   border-color: var(--accent);
+}
+
+#methodology-btn {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  font-size: 13px;
+  padding: 5px 10px;
+  border: 1px solid var(--border);
+  border-radius: 6px;
+  background: var(--bg);
+  color: var(--ink);
+  cursor: pointer;
+}
+
+#methodology-btn:hover {
+  border-color: var(--accent);
+}
+
+
+.info-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  border: 1.5px solid var(--accent);
+  color: var(--accent);
+  font: italic 700 11px/1 Georgia, "Times New Roman", serif;
 }
 
 .variable-toggle {
@@ -420,4 +463,140 @@ body {
 #cost-results-table thead th {
   color: var(--muted);
   font-weight: 600;
+}
+
+/* ---- Methodology modal ---- */
+
+.modal-wide {
+  max-width: 760px;
+}
+
+.modal-head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+  gap: 12px;
+}
+
+.modal-close {
+  font-size: 22px;
+  line-height: 1;
+  padding: 0 6px 2px;
+  border: 1px solid transparent;
+  border-radius: 6px;
+  background: transparent;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.modal-close:hover {
+  color: var(--ink);
+  border-color: var(--border);
+}
+
+.method-toc {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  margin: 0 0 8px;
+}
+
+.method-toc a {
+  font-size: 12px;
+  padding: 3px 9px;
+  border: 1px solid var(--border);
+  border-radius: 999px;
+  color: var(--ink);
+  text-decoration: none;
+}
+
+.method-toc a:hover {
+  border-color: var(--accent);
+  color: var(--accent);
+}
+
+.method-section {
+  font-size: 13.5px;
+  line-height: 1.55;
+  padding-top: 14px;
+  margin-top: 14px;
+  border-top: 1px solid var(--border);
+  scroll-margin-top: 8px;
+}
+
+.method-section h3 {
+  font-size: 14.5px;
+  margin: 0 0 8px;
+}
+
+.method-section p {
+  margin: 0 0 10px;
+}
+
+.method-section ol,
+.method-section ul {
+  margin: 0 0 10px;
+  padding-left: 20px;
+}
+
+.method-section li {
+  margin-bottom: 6px;
+}
+
+.method-section li ul {
+  margin-top: 6px;
+}
+
+.method-section a {
+  color: var(--accent);
+}
+
+.method-small {
+  font-size: 12.5px;
+  color: var(--muted);
+}
+
+.method-formula {
+  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+  font-size: 12.5px;
+  padding: 8px 10px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 6px;
+  overflow-x: auto;
+}
+
+.method-callout-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(240px, 1fr));
+  gap: 10px;
+}
+
+.method-callout {
+  padding: 10px 12px;
+  border: 1px solid var(--border);
+  border-left: 3px solid var(--accent);
+  border-radius: 6px;
+}
+
+.method-callout p:last-child {
+  margin-bottom: 0;
+}
+
+.method-callout-title {
+  font-weight: 700;
+  margin-bottom: 4px !important;
+}
+
+.method-defs {
+  margin: 0 0 10px;
+}
+
+.method-defs dt {
+  font-weight: 600;
+  margin-top: 8px;
+}
+
+.method-defs dd {
+  margin: 2px 0 0;
 }

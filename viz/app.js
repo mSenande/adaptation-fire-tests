@@ -530,6 +530,46 @@
     costCalculateBtn.addEventListener("click", calculateCostEffectiveness);
   }
 
+  // Static content (index.html), so wired up immediately rather than after
+  // manifest.json loads -- the methodology should stay readable even if the
+  // data fails to load.
+  function buildMethodology() {
+    var btn = document.getElementById("methodology-btn");
+    var overlay = document.getElementById("methodology-modal-overlay");
+    var closeBtn = document.getElementById("methodology-close-btn");
+    var modal = overlay.querySelector(".modal");
+
+    function close() {
+      overlay.hidden = true;
+      btn.focus();
+    }
+
+    btn.addEventListener("click", function () {
+      overlay.hidden = false;
+      modal.scrollTop = 0;
+      closeBtn.focus();
+    });
+    closeBtn.addEventListener("click", close);
+    overlay.addEventListener("click", function (e) {
+      if (e.target === overlay) close();
+    });
+    document.addEventListener("keydown", function (e) {
+      if (e.key === "Escape" && !overlay.hidden) close();
+    });
+    // In-modal section links: scroll the modal itself instead of changing
+    // the page hash (which would also try to scroll the fixed-height page).
+    overlay.querySelectorAll('a[href^="#method-"]').forEach(function (link) {
+      link.addEventListener("click", function (e) {
+        var target = document.getElementById(link.getAttribute("href").slice(1));
+        if (!target) return;
+        e.preventDefault();
+        target.scrollIntoView({ behavior: "smooth", block: "start" });
+      });
+    });
+  }
+
+  buildMethodology();
+
   function showError(message) {
     loadingEl.hidden = true;
     emptyEl.hidden = false;
