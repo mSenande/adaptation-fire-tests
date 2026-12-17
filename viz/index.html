@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Carmine NbS Fire-Risk Viewer</title>
+<title>CARMINE wildfire-adaptation tool (test)</title>
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="vendor/leaflet-side-by-side/leaflet-side-by-side.css">
 <link rel="stylesheet" href="style.css">
@@ -12,8 +12,12 @@
 <header id="app-header">
   <div class="brand">
     <img class="logo" src="assets/carmine_logo_same_green.svg" alt="Carmine">
-    <h1>Carmine NbS Fire-Risk Viewer</h1>
+    <h1>CARMINE wildfire-adaptation tool (test)</h1>
   </div>
+  <nav class="section-tabs" role="tablist" aria-label="Section">
+    <button type="button" role="tab" id="section-tab-events" data-section="events" aria-selected="true">Extreme events</button>
+    <button type="button" role="tab" id="section-tab-annual" data-section="annual" aria-selected="false">Annual burn probabilities</button>
+  </nav>
   <div class="controls">
     <label id="event-label">
       Event
@@ -44,6 +48,8 @@
   </div>
 </header>
 
+<p id="dev-notice" role="note"><strong>Under development.</strong> This tool is still being developed and should not be used outside the CARMINE project.</p>
+
 <main id="map-wrap">
   <div id="map"></div>
   <div class="side-label side-label-left">Control</div>
@@ -55,7 +61,7 @@
 <div id="cost-modal-overlay" class="modal-overlay" hidden>
   <div class="modal" role="dialog" aria-labelledby="cost-modal-title">
     <h2 id="cost-modal-title">Cost-effectiveness of adaptation measures</h2>
-    <p class="modal-note">Estimate for event: <strong id="cost-modal-event"></strong></p>
+    <p class="modal-note"><span id="cost-modal-context">Estimate for event:</span> <strong id="cost-modal-event"></strong></p>
 
     <label class="modal-field">
       Adaptation actions cost per hectare and year (&euro;/ha/year)
@@ -81,7 +87,7 @@
         <thead>
           <tr>
             <th>Scenario</th>
-            <th>Expected burned area (ha)</th>
+            <th id="cost-area-header">Expected burned area (ha)</th>
             <th>Economic cost (&euro;)</th>
           </tr>
         </thead>
@@ -100,20 +106,21 @@
     <p class="modal-note">How the fire simulations, the NbS experiment, the climate-change scenarios and the cost-effectiveness estimate shown in this viewer were produced.</p>
 
     <nav class="method-toc" aria-label="Methodology sections">
-      <a href="#method-events">Event types</a>
+      <a href="#method-events">Extreme events</a>
       <a href="#method-model">Fire-spread model</a>
       <a href="#method-nbs">NbS experiment</a>
       <a href="#method-data">Data shown</a>
       <a href="#method-climate">Climate change</a>
+      <a href="#method-annual">Annual burn probabilities</a>
       <a href="#method-cost">Cost-effectiveness</a>
     </nav>
 
     <section id="method-events" class="method-section">
-      <h3>Event types: virtual and semi-virtual</h3>
-      <p>None of the events in this viewer are real fires. Each one is a <em>what-if</em> scenario, built to test how the landscape responds to an ignition under demanding fire weather.</p>
+      <h3>Extreme events: virtual and semi-virtual</h3>
+      <p>Sections 1&ndash;4 describe the <strong>Extreme events</strong> tab. None of these events are real fires. Each one is a <em>what-if</em> scenario, built to test how the landscape responds to an ignition under demanding fire weather.</p>
       <div class="method-callout-grid">
         <div class="method-callout">
-          <p class="method-callout-title">2024 events: fully virtual</p>
+          <p class="method-callout-title">Virtual events 01&ndash;04: fully virtual</p>
           <p>Both the <strong>ignition</strong> and the <strong>weather</strong> are made up. The weather is a set of fixed values that stay the same across the whole domain and the whole simulation. They describe a severe summer situation: strong wind from one direction, very dry dead fuels and cured live fuels. Wind direction is set per event and is shown by the arrow at the ignition point.</p>
         </div>
         <div class="method-callout">
@@ -131,7 +138,7 @@
         <li><strong>Monte Carlo spread simulation.</strong> The model runs an ensemble of <strong>100 fire simulations</strong>, each lasting 12 hours from the event start time (12:00 UTC). Each simulation draws its own ignition location from the probability surface and applies a random offset to the wind: speed within &plusmn;3&nbsp;mph and direction within &plusmn;3&deg;, the same offset over the whole domain and the whole run. Crown fire and stochastic spotting from both surface and crown fires are turned on. Together, these give a spread of plausible fire outcomes instead of a single perimeter.</li>
         <li><strong>Aggregation.</strong> The model counts how many simulations burned each pixel and records the maximum flame length at that pixel across all simulations. The <strong>burn probability</strong> of a pixel is the share of the 100 simulations in which it burned.</li>
       </ol>
-      <p class="method-small">Fuel moisture for 2026 events comes from NFDRS4 (the US National Fire Danger Rating System v4), run on hourly ERA5 weather at the Collserola grid point. Dead fuel moisture follows the Nelson model. Live herbaceous and woody moisture follow the Growing Season Index (GSI). Foliar moisture is a fixed value.</p>
+      <p class="method-small">Fuel moisture for 2026 events is calculated from hourly ERA5 weather at the Collserola grid point. Dead fuel moisture follows the Nelson model. Live herbaceous and woody moisture follow the Growing Season Index (GSI). Foliar moisture is a fixed value.</p>
     </section>
 
     <section id="method-nbs" class="method-section">
@@ -175,19 +182,34 @@
         <li>Specific humidity is calculated from ERA5 2&nbsp;m dewpoint (Magnus formula, with a standard surface pressure of 1013.25&nbsp;hPa). &Delta;q is added, and the dewpoint is recalculated from the result.</li>
         <li>&Delta;T is added to ERA5 2&nbsp;m temperature.</li>
         <li>Relative humidity is recalculated from the new temperature and dewpoint, so the perturbed weather stays physically consistent. Wind, gusts, precipitation and radiation are unchanged.</li>
-        <li>Dead and live fuel moisture are recalculated with NFDRS4 from the perturbed hourly record. The fire-spread model is then run again with the same landscape and ignition.</li>
+        <li>Dead and live fuel moisture are recalculated from the perturbed hourly record. The fire-spread model is then run again with the same landscape and ignition.</li>
       </ol>
       <p>Specific humidity also rises, so relative humidity drops only slightly, by about 2&ndash;4 points in summer. The signal that matters for fire is the higher vapour-pressure deficit, which dries dead fuels and cures live vegetation. For the Collserola 2026 series, summer (June&ndash;August) mean temperature goes from 25.6&nbsp;&deg;C to 28.4&nbsp;&deg;C, and mean vapour-pressure deficit rises by about 29%.</p>
-      <p>Keeping the dynamics fixed means the result does not depend on how well climate models capture changes in circulation or rainfall, which are much less certain than warming. The method follows Senande-Rivera, Insua-Costa &amp; Miguez-Macho (2025), <a href="https://doi.org/10.1038/s41612-025-00906-3" target="_blank" rel="noopener"><em>npj Climate and Atmospheric Science</em> 8, 19</a>. Only the semi-virtual 2026 events have climate scenarios, because the method needs real weather to perturb.</p>
+      <p>Keeping the dynamics fixed means the result does not depend on how well climate models capture changes in circulation or rainfall, which are much less certain than warming. Only the semi-virtual 2026 events have climate scenarios, because the method needs real weather to perturb.</p>
+    </section>
+
+    <section id="method-annual" class="method-section">
+      <h3>5. Annual burn probabilities</h3>
+      <p>The <strong>Annual burn probabilities</strong> tab answers a different question: <em>how likely is each place to burn in any given year?</em> It comes from MFS-SCAT, Mitiga's stochastic wildfire catalogue, which simulates <strong>50,000 synthetic years</strong> of fires instead of a single event:</p>
+      <ul>
+        <li><strong>Ignitions.</strong> The number and location of fires come from the historical burned-area record (GWIS, 2002 onwards), smoothed into an ignition-density map.</li>
+        <li><strong>Weather.</strong> Each fire burns under a real ERA5 day with at least high fire danger (FWI). Fuel moisture is computed from the weather of the preceding 30 days.</li>
+        <li><strong>Spread.</strong> Fires are simulated with the same fire-spread model and the same PREVINCAT landscape, with and without the NbS treatment described above. Fire durations are calibrated so that the catalogue reproduces the observed fire sizes and total burned area.</li>
+        <li><strong>Annual probability.</strong> The number of times a pixel burns, divided by the number of years, converted to the probability of burning at least once per year. Flame length is the maximum over the catalogue.</li>
+      </ul>
+      <p>The <em>SSP2-4.5 (2050)</em> scenarios rerun the same fires, ignitions and calibration on weather shifted by monthly CMIP6 changes in temperature and relative humidity (the same storyline approach as in section 4). The maps are 30&nbsp;m rasters clipped to the Barcelona Metropolitan Area. Unlike the extreme events, these are <strong>unconditional</strong> probabilities, so they are much lower: they also account for how rarely a fire reaches each place. Urban areas show no value because fire spread is not modelled there. The colour scale is logarithmic (0.002&ndash;0.5&nbsp;% per year), so that the low values in and around Collserola can be told apart.</p>
     </section>
 
     <section id="method-cost" class="method-section">
-      <h3>5. Cost-effectiveness analysis</h3>
+      <h3>6. Cost-effectiveness analysis</h3>
       <p>The <em>Estimate cost-effectiveness</em> tool compares the cost of carrying out the NbS with the fire costs it could avoid in the selected event. You enter three unit costs, and the tool calculates:</p>
       <p class="method-formula">Adaptation cost = adaptation cost per ha per year &times; NbS area (&asymp;1,950&nbsp;ha) &times; 10&nbsp;years</p>
       <p class="method-formula">Event cost<sub>scenario</sub> = (suppression cost per ha + economic loss per ha) &times; expected burned area<sub>scenario</sub></p>
       <p>The event cost is calculated for every scenario the event has (Control, NbS and, for 2026 events, their SSP5-8.5 versions). The difference between Control and NbS is the <strong>cost avoided by the intervention</strong> in that event. Dividing the 10-year adaptation cost by the avoided cost gives the number of comparable events over 10 years needed for the NbS to pay for itself. Comparing the present and SSP5-8.5 results shows how the benefit changes in a warmer climate.</p>
-      <p class="method-small">This is a first-order estimate. Costs per hectare are the same everywhere and do not depend on fire intensity or on what is exposed. There is no discounting. Burned area is the expected value for one ignition, and the tool does not estimate how often such events happen.</p>
+      <p>In the <em>Annual burn probabilities</em> tab, the expected burned area is the sum of annual burn probability &times; pixel area over the Barcelona Metropolitan Area, multiplied by 10 years so it covers the same period as the adaptation cost:</p>
+      <p class="method-formula">Fire cost<sub>scenario</sub> = (suppression cost per ha + economic loss per ha) &times; expected annual burned area<sub>scenario</sub> &times; 10&nbsp;years</p>
+      <p>Because it already includes how often fires happen, the Control&ndash;NbS difference is directly the fire cost avoided over the 10 years, to compare with the adaptation cost.</p>
+      <p class="method-small">This is a first-order estimate. Costs per hectare are the same everywhere and do not depend on fire intensity or on what is exposed. There is no discounting. Burned area is the expected value for one ignition, and the <em>Extreme events</em> tab does not estimate how often such events happen (the <em>Annual burn probabilities</em> tab does).</p>
     </section>
   </div>
 </div>

@@ -1,5 +1,5 @@
 {
-  "generated_at": "2026-09-25T10:48:17Z",
+  "generated_at": "2026-12-17T11:45:29Z",
   "variables": {
     "daily_probability": {
       "label": "Burn probability",
@@ -47,7 +47,7 @@
   "events": [
     {
       "id": "2024-06-29T120000",
-      "label": "2024-06-29 12:00",
+      "label": "Virtual event 01",
       "populated": true,
       "scenarios": {
         "none": {
@@ -91,7 +91,7 @@
     },
     {
       "id": "2024-06-30T120000",
-      "label": "2024-06-30 12:00",
+      "label": "Virtual event 02",
       "populated": true,
       "scenarios": {
         "none": {
@@ -135,7 +135,7 @@
     },
     {
       "id": "2024-07-01T120000",
-      "label": "2024-07-01 12:00",
+      "label": "Virtual event 03",
       "populated": true,
       "scenarios": {
         "none": {
@@ -179,7 +179,7 @@
     },
     {
       "id": "2024-07-02T120000",
-      "label": "2024-07-02 12:00",
+      "label": "Virtual event 04",
       "populated": true,
       "scenarios": {
         "none": {
@@ -544,5 +544,122 @@
       "path": "assets/collserola_pegs.geojson",
       "area_ha": 1948.201182389853
     }
+  },
+  "annual_variables": {
+    "annual_probability": {
+      "label": "Annual burn probability",
+      "unit": "%",
+      "legend_type": "gradient",
+      "colormap": "YlOrRd",
+      "domain": [
+        2e-05,
+        0.005
+      ],
+      "scale": "log",
+      "gradient_stops": [
+        "#ffe998",
+        "#fed774",
+        "#feb651",
+        "#fd9640",
+        "#fc6631",
+        "#f13624",
+        "#d7121f",
+        "#b40026",
+        "#800026"
+      ],
+      "ticks": [
+        2e-05,
+        0.0001,
+        0.0005,
+        0.001,
+        0.005
+      ]
+    },
+    "flame_length_max": {
+      "label": "Flame length",
+      "unit": "m",
+      "legend_type": "gradient",
+      "colormap": "YlOrBr",
+      "domain": [
+        0.0,
+        15.0
+      ],
+      "scale": "linear",
+      "gradient_stops": [
+        "#ffffe5",
+        "#fff7bc",
+        "#fee390",
+        "#fec34f",
+        "#fe9829",
+        "#eb6f14",
+        "#cb4b02",
+        "#983404",
+        "#662506"
+      ]
+    }
+  },
+  "annual": {
+    "label": "Barcelona Metropolitan Area",
+    "area_ha": 63869.84337494824,
+    "scenarios": {
+      "none": {
+        "label": "Control",
+        "bounds": {
+          "west": 1.815088156567705,
+          "south": 41.25206856364697,
+          "east": 2.3192424842352386,
+          "north": 41.58186121672593
+        },
+        "variables": {
+          "annual_probability": "assets/annual/none_annual_probability.png",
+          "flame_length_max": "assets/annual/none_flame_length_max.png"
+        },
+        "expected_annual_burned_area_ha": 27.94446990966797
+      },
+      "carmine_nbs": {
+        "label": "NbS",
+        "bounds": {
+          "west": 1.815088156567705,
+          "south": 41.25206856364697,
+          "east": 2.3192424842352386,
+          "north": 41.58186121672593
+        },
+        "variables": {
+          "annual_probability": "assets/annual/carmine_nbs_annual_probability.png",
+          "flame_length_max": "assets/annual/carmine_nbs_flame_length_max.png"
+        },
+        "expected_annual_burned_area_ha": 26.98433898925781
+      },
+      "none_SSP2-2050": {
+        "label": "Control \u2014 SSP2-4.5 (2050)",
+        "bounds": {
+          "west": 1.815088156567705,
+          "south": 41.25206856364697,
+          "east": 2.3192424842352386,
+          "north": 41.58186121672593
+        },
+        "variables": {
+          "annual_probability": "assets/annual/none_SSP2-2050_annual_probability.png",
+          "flame_length_max": "assets/annual/none_SSP2-2050_flame_length_max.png"
+        },
+        "expected_annual_burned_area_ha": 44.38574890136719
+      },
+      "carmine_nbs_SSP2-2050": {
+        "label": "NbS \u2014 SSP2-4.5 (2050)",
+        "bounds": {
+          "west": 1.815088156567705,
+          "south": 41.25206856364697,
+          "east": 2.3192424842352386,
+          "north": 41.58186121672593
+        },
+        "variables": {
+          "annual_probability": "assets/annual/carmine_nbs_SSP2-2050_annual_probability.png",
+          "flame_length_max": "assets/annual/carmine_nbs_SSP2-2050_flame_length_max.png"
+        },
+        "expected_annual_burned_area_ha": 40.72294830322266
+      }
+    },
+    "query_path": "assets/annual/query.json",
+    "outline_path": "assets/annual/amb_area.geojson"
   }
 }

@@ -4,7 +4,10 @@
   --muted: #6b7280;
   --border: #e5e7eb;
   --bg: #ffffff;
-  --accent: #b45309;
+  /* Carmine logo green (#abd700), darkened to #5a7a00 for AA text
+     contrast on white (5:1); white text on it is 5:1 too. */
+  --accent: #5a7a00;
+  --on-accent: #ffffff;
   --overlay: rgba(255, 255, 255, 0.7);
 }
 
@@ -15,7 +18,10 @@
     --muted: #9199a3;
     --border: #2b2e35;
     --bg: #14161a;
-    --accent: #e2934a;
+    /* The logo green itself reads well on the dark background (10.7:1);
+     text on it must be dark. */
+  --accent: #abd700;
+  --on-accent: #14161a;
     --overlay: rgba(20, 22, 26, 0.75);
   }
 }
@@ -26,7 +32,10 @@
   --muted: #9199a3;
   --border: #2b2e35;
   --bg: #14161a;
-  --accent: #e2934a;
+  /* The logo green itself reads well on the dark background (10.7:1);
+     text on it must be dark. */
+  --accent: #abd700;
+  --on-accent: #14161a;
   --overlay: rgba(20, 22, 26, 0.75);
 }
 
@@ -219,7 +228,7 @@ body {
 
 .variable-toggle button[aria-pressed="true"] {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
 }
 
 #map-wrap {
@@ -335,6 +344,10 @@ body {
 
 .point-popup {
   font-size: 12px;
+  /* Leaflet sizes the popup to its content up to maxWidth (app.js); if the
+     map is narrower than the table, scroll instead of overflowing. */
+  max-width: 100%;
+  overflow-x: auto;
 }
 
 .point-popup-coords {
@@ -444,7 +457,7 @@ body {
 
 #cost-calculate-btn {
   background: var(--accent);
-  color: #fff;
+  color: var(--on-accent);
   border-color: var(--accent);
 }
 
@@ -611,4 +624,99 @@ body {
 
 .method-defs dd {
   margin: 2px 0 0;
+}
+
+/* Section tabs ("Extreme events" / "Annual burn probabilities"): row 1,
+   between the brand and the action buttons. Underline style so they read
+   as page sections rather than another layer toggle. */
+.section-tabs {
+  order: 1;
+  display: flex;
+  gap: 4px;
+  margin-left: 24px;
+}
+
+.section-tabs button {
+  font-size: 14px;
+  font-weight: 600;
+  padding: 6px 10px;
+  border: none;
+  border-bottom: 2px solid transparent;
+  background: none;
+  color: var(--muted);
+  cursor: pointer;
+}
+
+.section-tabs button:hover {
+  color: var(--ink);
+}
+
+.section-tabs button[aria-selected="true"] {
+  color: var(--accent);
+  border-bottom-color: var(--accent);
+}
+
+/* Tick labels under the legend bar (log-scaled annual burn probability). */
+#legend-bar {
+  position: relative;
+}
+
+#legend-bar.has-ticks {
+  width: 320px;
+  margin-bottom: 14px;
+}
+
+.legend-tick {
+  position: absolute;
+  top: 11px;
+  transform: translateX(-50%);
+  font-size: 10px;
+  line-height: 1;
+  white-space: nowrap;
+  color: var(--muted);
+}
+
+.legend-tick::before {
+  content: "";
+  position: absolute;
+  left: 50%;
+  top: -4px;
+  height: 3px;
+  border-left: 1px solid var(--muted);
+}
+
+/* Hide the swipe divider while a popup is open (see app.js). */
+.popup-open .leaflet-sbs-divider,
+.popup-open .leaflet-sbs-range {
+  visibility: hidden;
+}
+
+/* Always-visible "under development" notice between the header and the
+   map. Pale yellow = conventional caution tint, kept away from the map's
+   red/orange hazard colours by staying very light. */
+#dev-notice {
+  margin: 0;
+  padding: 5px 16px;
+  font-size: 12px;
+  color: #5c4a00;
+  background: #fdf6d3;
+  border-bottom: 1px solid #efe2a3;
+}
+
+#dev-notice strong {
+  font-weight: 600;
+}
+
+@media (prefers-color-scheme: dark) {
+  :root:not([data-theme="light"]) #dev-notice {
+    color: #f1e3a0;
+    background: #2c2810;
+    border-bottom-color: #4a4318;
+  }
+}
+
+:root[data-theme="dark"] #dev-notice {
+  color: #f1e3a0;
+  background: #2c2810;
+  border-bottom-color: #4a4318;
 }

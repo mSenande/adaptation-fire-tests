@@ -3,7 +3,7 @@
 <head>
 <meta charset="UTF-8">
 <meta name="viewport" content="width=device-width, initial-scale=1.0">
-<title>Visor de risc d'incendi Carmine SbN</title>
+<title>CARMINE wildfire-adaptation tool (test)</title>
 <link rel="stylesheet" href="vendor/leaflet/leaflet.css">
 <link rel="stylesheet" href="vendor/leaflet-side-by-side/leaflet-side-by-side.css">
 <link rel="stylesheet" href="style.css">
@@ -12,8 +12,12 @@
 <header id="app-header">
   <div class="brand">
     <img class="logo" src="assets/carmine_logo_same_green.svg" alt="Carmine">
-    <h1>Visor de risc d'incendi Carmine SbN</h1>
+    <h1>CARMINE wildfire-adaptation tool (test)</h1>
   </div>
+  <nav class="section-tabs" role="tablist" aria-label="Secció">
+    <button type="button" role="tab" id="section-tab-events" data-section="events" aria-selected="true">Episodis extrems</button>
+    <button type="button" role="tab" id="section-tab-annual" data-section="annual" aria-selected="false">Probabilitats anuals de crema</button>
+  </nav>
   <div class="controls">
     <label id="event-label">
       Episodi
@@ -44,6 +48,8 @@
   </div>
 </header>
 
+<p id="dev-notice" role="note"><strong>En desenvolupament.</strong> Aquesta eina encara s'està desenvolupant i no s'ha d'utilitzar fora del projecte CARMINE.</p>
+
 <main id="map-wrap">
   <div id="map"></div>
   <div class="side-label side-label-left">Control</div>
@@ -55,7 +61,7 @@
 <div id="cost-modal-overlay" class="modal-overlay" hidden>
   <div class="modal" role="dialog" aria-labelledby="cost-modal-title">
     <h2 id="cost-modal-title">Cost-efectivitat de les mesures d'adaptació</h2>
-    <p class="modal-note">Estimació per a l'episodi: <strong id="cost-modal-event"></strong></p>
+    <p class="modal-note"><span id="cost-modal-context">Estimació per a l'episodi:</span> <strong id="cost-modal-event"></strong></p>
 
     <label class="modal-field">
       Cost de les accions d'adaptació per hectàrea i any (&euro;/ha/any)
@@ -81,7 +87,7 @@
         <thead>
           <tr>
             <th>Escenari</th>
-            <th>Superfície cremada esperada (ha)</th>
+            <th id="cost-area-header">Superfície cremada esperada (ha)</th>
             <th>Cost econòmic (&euro;)</th>
           </tr>
         </thead>
@@ -100,20 +106,21 @@
     <p class="modal-note">Com s'han obtingut les simulacions d'incendi, l'experiment SbN, els escenaris de canvi climàtic i l'estimació de cost-efectivitat que es mostren en aquest visor.</p>
 
     <nav class="method-toc" aria-label="Seccions de la metodologia">
-      <a href="#method-events">Tipus d'episodi</a>
+      <a href="#method-events">Episodis extrems</a>
       <a href="#method-model">Model de propagació</a>
       <a href="#method-nbs">Experiment SbN</a>
       <a href="#method-data">Dades mostrades</a>
       <a href="#method-climate">Canvi climàtic</a>
+      <a href="#method-annual">Probabilitats anuals</a>
       <a href="#method-cost">Cost-efectivitat</a>
     </nav>
 
     <section id="method-events" class="method-section">
-      <h3>Tipus d'episodi: virtuals i semivirtuals</h3>
-      <p>Cap dels episodis d'aquest visor és un incendi real. Cadascun és un escenari <em>hipotètic</em>, construït per posar a prova com respon el territori a una ignició en condicions meteorològiques d'incendi exigents.</p>
+      <h3>Episodis extrems: virtuals i semivirtuals</h3>
+      <p>Les seccions 1&ndash;4 descriuen la pestanya <strong>Episodis extrems</strong>. Cap d'aquests episodis és un incendi real. Cadascun és un escenari <em>hipotètic</em>, construït per posar a prova com respon el territori a una ignició en condicions meteorològiques d'incendi exigents.</p>
       <div class="method-callout-grid">
         <div class="method-callout">
-          <p class="method-callout-title">Episodis de 2024: totalment virtuals</p>
+          <p class="method-callout-title">Episodis virtuals 01&ndash;04: totalment virtuals</p>
           <p>Tant la <strong>ignició</strong> com la <strong>meteorologia</strong> són inventades. La meteorologia és un conjunt de valors fixos, iguals a tot el domini i durant tota la simulació. Descriuen una situació d'estiu severa: vent fort d'una sola direcció, combustibles morts molt secs i combustibles vius agostejats. La direcció del vent es fixa per a cada episodi i la indica la fletxa al punt d'ignició.</p>
         </div>
         <div class="method-callout">
@@ -131,7 +138,7 @@
         <li><strong>Simulació de propagació Monte Carlo.</strong> El model executa un conjunt de <strong>100 simulacions d'incendi</strong>, cadascuna de 12 hores a partir de l'hora d'inici de l'episodi (12:00 UTC). Cada simulació extreu la seva pròpia ubicació d'ignició de la superfície de probabilitat i aplica una pertorbació aleatòria al vent: velocitat dins de &plusmn;3&nbsp;mph i direcció dins de &plusmn;3&deg;, la mateixa pertorbació a tot el domini i durant tota l'execució. El foc de capçades i el foc de pàvesa estocàstic, tant des de focs de superfície com de capçades, estan activats. En conjunt, donen un ventall de resultats d'incendi plausibles en lloc d'un únic perímetre.</li>
         <li><strong>Agregació.</strong> El model compta quantes simulacions han cremat cada píxel i registra la longitud de flama màxima en aquell píxel entre totes les simulacions. La <strong>probabilitat de crema</strong> d'un píxel és la fracció de les 100 simulacions en què s'ha cremat.</li>
       </ol>
-      <p class="method-small">La humitat del combustible dels episodis de 2026 prové de l'NFDRS4 (US National Fire Danger Rating System v4), executat amb la meteorologia horària d'ERA5 al punt de malla de Collserola. La humitat del combustible mort segueix el model de Nelson. La humitat viva herbàcia i llenyosa segueix el Growing Season Index (GSI). La humitat foliar és un valor fix.</p>
+      <p class="method-small">La humitat del combustible dels episodis de 2026 es calcula a partir de la meteorologia horària d'ERA5 al punt de malla de Collserola. La humitat del combustible mort segueix el model de Nelson. La humitat viva herbàcia i llenyosa segueix el Growing Season Index (GSI). La humitat foliar és un valor fix.</p>
     </section>
 
     <section id="method-nbs" class="method-section">
@@ -175,19 +182,34 @@
         <li>La humitat específica es calcula a partir del punt de rosada a 2&nbsp;m d'ERA5 (fórmula de Magnus, amb una pressió superficial estàndard de 1013,25&nbsp;hPa). S'hi afegeix &Delta;q i es recalcula el punt de rosada a partir del resultat.</li>
         <li>S'afegeix &Delta;T a la temperatura a 2&nbsp;m d'ERA5.</li>
         <li>La humitat relativa es recalcula a partir de la nova temperatura i el nou punt de rosada, de manera que la meteorologia pertorbada es manté físicament coherent. El vent, les ratxes, la precipitació i la radiació no canvien.</li>
-        <li>La humitat del combustible mort i viu es recalcula amb l'NFDRS4 a partir del registre horari pertorbat. A continuació, el model de propagació es torna a executar amb el mateix paisatge i la mateixa ignició.</li>
+        <li>La humitat del combustible mort i viu es recalcula a partir del registre horari pertorbat. A continuació, el model de propagació es torna a executar amb el mateix paisatge i la mateixa ignició.</li>
       </ol>
       <p>Com que la humitat específica també augmenta, la humitat relativa només baixa lleugerament, uns 2&ndash;4 punts a l'estiu. El senyal que importa per al foc és l'augment del dèficit de pressió de vapor, que asseca els combustibles morts i agosteja la vegetació viva. Per a la sèrie de Collserola de 2026, la temperatura mitjana d'estiu (juny&ndash;agost) passa de 25,6&nbsp;&deg;C a 28,4&nbsp;&deg;C, i el dèficit de pressió de vapor mitjà augmenta al voltant d'un 29%.</p>
-      <p>Mantenir la dinàmica fixa fa que el resultat no depengui de com capten els models climàtics els canvis en la circulació o la precipitació, que són molt més incerts que l'escalfament. El mètode segueix Senande-Rivera, Insua-Costa &amp; Miguez-Macho (2025), <a href="https://doi.org/10.1038/s41612-025-00906-3" target="_blank" rel="noopener"><em>npj Climate and Atmospheric Science</em> 8, 19</a>. Només els episodis semivirtuals de 2026 tenen escenaris climàtics, perquè el mètode necessita una meteorologia real per pertorbar.</p>
+      <p>Mantenir la dinàmica fixa fa que el resultat no depengui de com capten els models climàtics els canvis en la circulació o la precipitació, que són molt més incerts que l'escalfament. Només els episodis semivirtuals de 2026 tenen escenaris climàtics, perquè el mètode necessita una meteorologia real per pertorbar.</p>
+    </section>
+
+    <section id="method-annual" class="method-section">
+      <h3>5. Probabilitats anuals de crema</h3>
+      <p>La pestanya <strong>Probabilitats anuals de crema</strong> respon una pregunta diferent: <em>quina probabilitat té cada lloc de cremar en un any qualsevol?</em> Prové de MFS-SCAT, el catàleg estocàstic d'incendis de Mitiga, que simula <strong>50.000 anys sintètics</strong> d'incendis en lloc d'un sol episodi:</p>
+      <ul>
+        <li><strong>Ignicions.</strong> El nombre i la ubicació dels incendis provenen del registre històric de superfícies cremades (GWIS, des del 2002), suavitzat en un mapa de densitat d'ignicions.</li>
+        <li><strong>Meteorologia.</strong> Cada incendi crema en un dia real d'ERA5 amb un perill d'incendi (FWI) com a mínim alt. La humitat del combustible es calcula a partir de la meteorologia dels 30 dies anteriors.</li>
+        <li><strong>Propagació.</strong> Els incendis se simulen amb el mateix model de propagació i el mateix territori de PREVINCAT, amb i sense el tractament SbN descrit més amunt. La durada dels incendis es calibra perquè el catàleg reprodueixi les mides d'incendi i la superfície cremada total observades.</li>
+        <li><strong>Probabilitat anual.</strong> El nombre de vegades que crema un píxel, dividit pel nombre d'anys, convertit en la probabilitat de cremar almenys una vegada l'any. La longitud de flama és el màxim de tot el catàleg.</li>
+      </ul>
+      <p>Els escenaris <em>SSP2-4.5 (2050)</em> tornen a simular els mateixos incendis, ignicions i calibratge amb una meteorologia modificada pels canvis mensuals de temperatura i humitat relativa de CMIP6 (el mateix enfocament d'storyline de la secció 4). Els mapes són ràsters de 30&nbsp;m retallats a l'Àrea Metropolitana de Barcelona. A diferència dels episodis extrems, aquestes probabilitats són <strong>incondicionals</strong> i, per tant, molt més baixes: també tenen en compte com de rarament arriba un incendi a cada lloc. Les zones urbanes no tenen valor perquè no s'hi modelitza la propagació del foc. L'escala de colors és logarítmica (0,002&ndash;0,5&nbsp;% anual), perquè es puguin distingir els valors baixos de Collserola i el seu entorn.</p>
     </section>
 
     <section id="method-cost" class="method-section">
-      <h3>5. Anàlisi de cost-efectivitat</h3>
+      <h3>6. Anàlisi de cost-efectivitat</h3>
       <p>L'eina <em>Estimar el cost-efectivitat</em> compara el cost d'executar les SbN amb els costos d'incendi que podrien evitar en l'episodi seleccionat. Introduïu tres costos unitaris i l'eina calcula:</p>
       <p class="method-formula">Cost d'adaptació = cost d'adaptació per ha i any &times; àrea SbN (&asymp;1.950&nbsp;ha) &times; 10&nbsp;anys</p>
       <p class="method-formula">Cost de l'episodi<sub>escenari</sub> = (cost d'extinció per ha + pèrdua econòmica per ha) &times; superfície cremada esperada<sub>escenari</sub></p>
       <p>El cost de l'episodi es calcula per a cada escenari disponible (Control, SbN i, per als episodis de 2026, les seves versions SSP5-8.5). La diferència entre Control i SbN és el <strong>cost evitat per la intervenció</strong> en aquell episodi. Dividint el cost d'adaptació a 10 anys pel cost evitat s'obté el nombre d'episodis comparables en 10 anys necessaris perquè les SbN s'amortitzin. Comparar els resultats actuals i SSP5-8.5 mostra com canvia el benefici en un clima més càlid.</p>
-      <p class="method-small">És una estimació de primer ordre. Els costos per hectàrea són iguals a tot arreu i no depenen de la intensitat del foc ni del que hi ha exposat. No s'aplica cap descompte. La superfície cremada és el valor esperat per a una sola ignició, i l'eina no estima amb quina freqüència es produeixen aquests episodis.</p>
+      <p>A la pestanya <em>Probabilitats anuals de crema</em>, la superfície cremada esperada és la suma de la probabilitat anual de crema &times; l'àrea del píxel a l'Àrea Metropolitana de Barcelona, multiplicada per 10 anys perquè cobreixi el mateix període que el cost d'adaptació:</p>
+      <p class="method-formula">Cost dels incendis<sub>escenari</sub> = (cost d'extinció per ha + pèrdua econòmica per ha) &times; superfície cremada anual esperada<sub>escenari</sub> &times; 10&nbsp;anys</p>
+      <p>Com que ja té en compte la freqüència dels incendis, la diferència entre Control i SbN és directament el cost d'incendis evitat en els 10 anys, que es pot comparar amb el cost d'adaptació.</p>
+      <p class="method-small">És una estimació de primer ordre. Els costos per hectàrea són iguals a tot arreu i no depenen de la intensitat del foc ni del que hi ha exposat. No s'aplica cap descompte. La superfície cremada és el valor esperat per a una sola ignició, i la pestanya <em>Episodis extrems</em> no estima amb quina freqüència es produeixen aquests episodis (la pestanya <em>Probabilitats anuals de crema</em> sí que ho fa).</p>
     </section>
   </div>
 </div>

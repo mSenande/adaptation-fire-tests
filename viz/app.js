@@ -30,6 +30,14 @@
       adaptationUnavailable: "NbS intervention area unavailable -- can't estimate adaptation cost.",
       noData: "No data",
       manifestFailed: "Failed to load manifest.json: ",
+      eventContext: "Estimate for event:",
+      annualContext: "Estimate for:",
+      annualTarget: "Annual burn probabilities — Barcelona Metropolitan Area",
+      areaHeaderEvent: "Expected burned area (ha)",
+      areaHeaderAnnual: "Expected burned area in 10 years (ha)",
+      returnPeriod: "1 in {n} yr",
+      amb: "Barcelona Metropolitan Area",
+      annualNoData: "No annual burn probability data yet.",
     },
     ca: {
       zoomIn: "Apropa",
@@ -51,6 +59,14 @@
       adaptationUnavailable: "L'àrea d'intervenció SbN no està disponible: no es pot estimar el cost d'adaptació.",
       noData: "Sense dades",
       manifestFailed: "No s'ha pogut carregar manifest.json: ",
+      eventContext: "Estimació per a l'episodi:",
+      annualContext: "Estimació per a:",
+      annualTarget: "Probabilitats anuals de crema — Àrea Metropolitana de Barcelona",
+      areaHeaderEvent: "Superfície cremada esperada (ha)",
+      areaHeaderAnnual: "Superfície cremada esperada en 10 anys (ha)",
+      returnPeriod: "1 cada {n} anys",
+      amb: "Àrea Metropolitana de Barcelona",
+      annualNoData: "Encara no hi ha dades de probabilitat anual de crema.",
     },
   };
 
@@ -70,6 +86,10 @@
     "NbS": "SbN",
     "Control — SSP5-8.5 (2050)": "Control — SSP5-8.5 (2050)",
     "NbS — SSP5-8.5 (2050)": "SbN — SSP5-8.5 (2050)",
+    "Control — SSP2-4.5 (2050)": "Control — SSP2-4.5 (2050)",
+    "NbS — SSP2-4.5 (2050)": "SbN — SSP2-4.5 (2050)",
+    "Annual burn probability": "Probabilitat anual de crema",
+    "Barcelona Metropolitan Area": "Àrea Metropolitana de Barcelona",
     "NbS intervention areas": "Àrees d'intervenció SbN",
     "Urban/Developed": "Urbà/edificat",
     "Snow/Ice": "Neu/gel",
@@ -89,6 +109,8 @@
     if (MANIFEST_LABELS_CA[label]) return MANIFEST_LABELS_CA[label];
     // Composite labels like "Grass (GR)" (legend swatch) or "GR1 (Grass)"
     // (fuel-model code): translate whichever half is a known label.
+    var v = /^Virtual event (\d+)$/.exec(label);
+    if (v) return "Episodi virtual " + v[1];
     var m = /^(.+) \((.+)\)$/.exec(label);
     if (m) return trLabel(m[1]) + " (" + trLabel(m[2]) + ")";
     return label;
@@ -135,10 +157,27 @@
   // Above everything else raster/polygon so the ignition marker & wind
   // arrow are never obscured.
   map.createPane("ignitionPane").style.zIndex = 460;
+  // AMB outline (Annual burn probabilities section): below the NbS areas so
+  // both stay visible; no fill, so it never tints the swipe rasters.
+  map.createPane("ambPane").style.zIndex = 440;
+  map.getPane("ambPane").style.pointerEvents = "none";
 
   // Fixed display order across both event-scoped variables (fire simulation
   // results) and static variables (model inputs, same for every event).
-  var VARIABLE_ORDER = ["daily_probability", "flame_length_max", "fbfm40", "cbh", "cc"];
+  // Per section: "events" (Extreme events, single-ignition ensembles) and
+  // "annual" (Annual burn probabilities, stochastic catalogue).
+  var VARIABLE_ORDER = {
+    events: ["daily_probability", "flame_length_max", "fbfm40", "cbh", "cc"],
+    annual: ["annual_probability", "flame_length_max", "fbfm40", "cbh", "cc"],
+  };
+  var currentSection = "events";
+  var lastFitKey = null; // see render(): refit only when the area changes
+  var ambLayer = null;
+  var ambGeoJSON = null;
+
+  function variableOrder() {
+    return VARIABLE_ORDER[currentSection];
+  }
 
   var leftLayer = null;
   var rightLayer = null;
@@ -149,6 +188,7 @@
 
   var loadingEl = document.getElementById("loading");
   var emptyEl = document.getElementById("empty-state");
+  var emptyDefaultText = emptyEl.textContent;
   var eventLabel = document.getElementById("event-label");
   var eventSelect = document.getElementById("event-select");
   var leftScenarioLabel = document.getElementById("left-scenario-label");
@@ -177,6 +217,9 @@
   var costResults = document.getElementById("cost-results");
   var costAdaptationSummary = document.getElementById("cost-adaptation-summary");
   var costResultsTableBody = document.querySelector("#cost-results-table tbody");
+  var costModalContext = document.getElementById("cost-modal-context");
+  var costAreaHeader = document.getElementById("cost-area-header");
+  var sectionTabs = document.querySelectorAll(".section-tabs [role=tab]");
 
   // Order/labels shown even for an event that doesn't have all four (older
   // events have no SSP5-2050 climate variant) -- matches the same
@@ -187,13 +230,21 @@
     "none_SSP5-2050": trLabel("Control — SSP5-8.5 (2050)"),
     "carmine_nbs_SSP5-2050": trLabel("NbS — SSP5-8.5 (2050)"),
   };
-  var COST_SCENARIO_KEYS = Object.keys(COST_SCENARIO_FALLBACK_LABELS);
+  var ANNUAL_COST_SCENARIO_FALLBACK_LABELS = {
+    "none": trLabel("Control"),
+    "carmine_nbs": trLabel("NbS"),
+    "none_SSP2-2050": trLabel("Control — SSP2-4.5 (2050)"),
+    "carmine_nbs_SSP2-2050": trLabel("NbS — SSP2-4.5 (2050)"),
+  };
 
   var manifest = null;
   var currentVariable = null;
 
+  // Section-scoped (event or annual) spec first: flame_length_max exists in
+  // both, so the active section decides which one the legend/popup use.
   function getVariableSpec(key) {
-    return (manifest.variables && manifest.variables[key]) || (manifest.static_variables && manifest.static_variables[key]);
+    var scoped = currentSection === "annual" ? manifest.annual_variables : manifest.variables;
+    return (scoped && scoped[key]) || (manifest.static_variables && manifest.static_variables[key]);
   }
 
   function isStaticVariable(key) {
@@ -238,6 +289,13 @@
       return trLabel(codes[String(rawValue)]) || (t("code") + " " + rawValue);
     }
     var spec = getVariableSpec(varKey);
+    if (varKey === "annual_probability") {
+      // Tiny per-year probabilities: two decimals of a percent, plus the
+      // equivalent return period, which is easier to read at this scale.
+      if (rawValue <= 0) return formatNumber(0, 2) + "%";
+      return formatNumber(rawValue * 100, 2) + "%" +
+        " <span class=\"point-popup-rp\">(" + t("returnPeriod").replace("{n}", formatNumber(Math.round(1 / rawValue), 0)) + ")</span>";
+    }
     // daily_probability's raw values are a 0-1 fraction; every other "%"
     // variable (canopy cover) is already stored 0-100.
     var value = varKey === "daily_probability" ? rawValue * 100 : rawValue;
@@ -252,8 +310,7 @@
   // falling back to the static-inputs entry (which never has a climate
   // variant) so the header still reads sensibly either way.
   function scenarioLabel(scenarioKey, fallback) {
-    var evt = findEvent(eventSelect.value);
-    var entry = (evt && evt.scenarios && evt.scenarios[scenarioKey]) ||
+    var entry = (currentScenarios()[scenarioKey]) ||
       (manifest.static_scenarios && manifest.static_scenarios[scenarioKey]);
     return trLabel(entry && entry.label) || fallback;
   }
@@ -269,7 +326,7 @@
   }
 
   function buildPopupHtml(latlng, eventGrid, staticGrid) {
-    var rowsHtml = VARIABLE_ORDER.filter(function (key) { return !!getVariableSpec(key); }).map(function (key) {
+    var rowsHtml = variableOrder().filter(function (key) { return !!getVariableSpec(key); }).map(function (key) {
       var isStatic = isStaticVariable(key);
       var grid = isStatic ? staticGrid : eventGrid;
       var leftKey = isStatic ? baseScenarioOf(leftScenario) : leftScenario;
@@ -295,10 +352,19 @@
   }
 
   function onMapClick(e) {
-    var popup = L.popup({ maxWidth: 320 }).setLatLng(e.latlng).setContent(t("loading")).openOn(map);
+    // Size to the table's natural width (Leaflet measures the content on
+    // every setContent); cap only by the map's own width so it never spills
+    // off-screen -- beyond that the table scrolls inside the popup (CSS).
+    var popup = L.popup({ maxWidth: Math.max(240, map.getSize().x - 60), minWidth: 120 })
+      .setLatLng(e.latlng).setContent(t("loading")).openOn(map);
 
-    var evt = findEvent(eventSelect.value);
-    var eventQueryPath = evt && evt.query_path;
+    var eventQueryPath;
+    if (currentSection === "annual") {
+      eventQueryPath = manifest.annual && manifest.annual.query_path;
+    } else {
+      var evt = findEvent(eventSelect.value);
+      eventQueryPath = evt && evt.query_path;
+    }
 
     Promise.all([fetchQuery(eventQueryPath), fetchQuery(manifest.static_query_path)])
       .then(function (results) {
@@ -319,7 +385,12 @@
       // a percent); canopy cover's domain is already 0-100 (a percent, not
       // a fraction of one) -- max<=1 is an unambiguous way to tell them
       // apart since these are the only two "%" variables.
-      return Math.round(value <= 1 ? value * 100 : value) + "%";
+      var pct = value <= 1 ? value * 100 : value;
+      // Annual probabilities go down to 0.002%: keep two significant
+      // digits below 1% so they don't round to 0.
+      return (pct > 0 && pct < 1
+        ? pct.toLocaleString(LOCALE, { maximumSignificantDigits: 2 })
+        : formatNumber(pct, 1)) + "%";
     }
     return value + " " + unit;
   }
@@ -350,7 +421,30 @@
       legendMin.textContent = formatDomainValue(spec.domain[0], spec.unit);
       legendMax.textContent = formatDomainValue(spec.domain[1], spec.unit);
       legendBar.style.background = "linear-gradient(to right, " + spec.gradient_stops.join(", ") + ")";
+      renderLegendTicks(spec);
     }
+  }
+
+  // Intermediate tick labels under the bar, for log-scaled variables (the
+  // annual burn probability), where min/max alone don't tell where e.g.
+  // 0.05% sits. Endpoints are already shown by legend-min/legend-max.
+  function renderLegendTicks(spec) {
+    legendBar.innerHTML = "";
+    legendBar.classList.toggle("has-ticks", !!spec.ticks);
+    if (!spec.ticks) return;
+    var lo = spec.domain[0], hi = spec.domain[1];
+    var log = spec.scale === "log";
+    spec.ticks.forEach(function (v) {
+      if (v <= lo || v >= hi) return;
+      var f = log
+        ? (Math.log(v) - Math.log(lo)) / (Math.log(hi) - Math.log(lo))
+        : (v - lo) / (hi - lo);
+      var tick = document.createElement("span");
+      tick.className = "legend-tick";
+      tick.style.left = (f * 100) + "%";
+      tick.textContent = formatDomainValue(v, spec.unit);
+      legendBar.appendChild(tick);
+    });
   }
 
   function findEvent(eventId) {
@@ -384,6 +478,7 @@
   function updateIgnitionMarker() {
     if (ignitionLayer) { map.removeLayer(ignitionLayer); ignitionLayer = null; }
 
+    if (currentSection === "annual") return;
     var evt = findEvent(eventSelect.value);
     var ign = evt && evt.ignition;
     if (!ign) return;
@@ -405,7 +500,11 @@
   function render() {
     updateIgnitionMarker();
 
+    updateAmbOutline();
+
     var usingStatic = isStaticVariable(currentVariable);
+    // The Event select only means something in the Extreme events section.
+    eventLabel.hidden = currentSection === "annual";
     eventSelect.disabled = usingStatic;
     eventLabel.classList.toggle("disabled", usingStatic);
     eventLabel.title = usingStatic ? t("staticNotApplicable") : "";
@@ -418,8 +517,7 @@
     leftScenarioLabel.classList.toggle("disabled", usingStatic);
     rightScenarioLabel.classList.toggle("disabled", usingStatic);
 
-    var evt = usingStatic ? null : findEvent(eventSelect.value);
-    var scenarios = usingStatic ? manifest.static_scenarios : ((evt && evt.scenarios) || {});
+    var scenarios = usingStatic ? manifest.static_scenarios : currentScenarios();
     leftScenario = populateScenarioSelect(leftScenarioSelect, scenarios, leftScenario, LEFT_BASE_SCENARIO);
     rightScenario = populateScenarioSelect(rightScenarioSelect, scenarios, rightScenario, RIGHT_BASE_SCENARIO);
 
@@ -428,7 +526,8 @@
     clearOverlays();
 
     if (!leftEntry || !rightEntry) {
-      console.warn("[carmine-viz] no data for", usingStatic ? "static inputs" : eventSelect.value);
+      console.warn("[carmine-viz] no data for", usingStatic ? "static inputs" : (currentSection === "annual" ? "annual" : eventSelect.value));
+      emptyEl.textContent = currentSection === "annual" && !usingStatic ? t("annualNoData") : emptyDefaultText;
       emptyEl.hidden = false;
       return;
     }
@@ -461,8 +560,74 @@
       sideBySide.setRightLayers(rightLayer);
     }
 
-    map.fitBounds(leftBounds);
+    // Zoom to the AMB in the annual section (static inputs cover a wider
+    // area there), otherwise to the layer itself. Only when the area to
+    // show changes (section/event/static-vs-result), not on every layer or
+    // scenario switch: each fitBounds starts a zoom animation that re-scales
+    // the large overlay images, and rapid switching piled those up into
+    // multi-second freezes (it also kept resetting the user's zoom).
+    var annualFit = currentSection === "annual" && manifest.annual &&
+      manifest.annual.scenarios[baseScenarioOf(leftScenario)];
+    var fitTarget = annualFit ? toLatLngBounds(annualFit.bounds) : leftBounds;
+    var fitKey = currentSection + "|" + (annualFit ? "amb" : (usingStatic ? "static" : eventSelect.value)) + "|" + fitTarget.toBBoxString();
+    if (fitKey !== lastFitKey) {
+      lastFitKey = fitKey;
+      map.fitBounds(fitTarget);
+    }
     updateLegend(currentVariable);
+  }
+
+  // Scenario entries (key -> {label, bounds, variables, ...}) of the active
+  // section: the selected event's, or the annual catalogue's.
+  function currentScenarios() {
+    if (currentSection === "annual") {
+      return (manifest.annual && manifest.annual.scenarios) || {};
+    }
+    var evt = findEvent(eventSelect.value);
+    return (evt && evt.scenarios) || {};
+  }
+
+  function updateAmbOutline() {
+    var path = manifest.annual && manifest.annual.outline_path;
+    if (currentSection !== "annual" || !path) {
+      if (ambLayer) map.removeLayer(ambLayer);
+      return;
+    }
+    if (ambLayer) {
+      ambLayer.addTo(map);
+      return;
+    }
+    var load = ambGeoJSON ? Promise.resolve(ambGeoJSON) : fetch(path).then(function (resp) { return resp.json(); });
+    load.then(function (data) {
+      ambGeoJSON = data;
+      if (ambLayer || currentSection !== "annual") return;
+      ambLayer = L.geoJSON(data, {
+        pane: "ambPane",
+        interactive: false,
+        style: { color: "#1f2937", weight: 1.5, dashArray: "5 4", fill: false },
+      }).addTo(map);
+    }).catch(function (err) {
+      console.warn("[carmine-viz] failed to load AMB outline:", err);
+    });
+  }
+
+  function buildSectionTabs() {
+    Array.prototype.forEach.call(sectionTabs, function (tab) {
+      var section = tab.getAttribute("data-section");
+      if (section === "annual" && !manifest.annual) {
+        tab.hidden = true;
+        return;
+      }
+      tab.addEventListener("click", function () {
+        if (section === currentSection) return;
+        currentSection = section;
+        Array.prototype.forEach.call(sectionTabs, function (other) {
+          other.setAttribute("aria-selected", other === tab ? "true" : "false");
+        });
+        buildVariableToggle();
+        safeRender();
+      });
+    });
   }
 
   function safeRender() {
@@ -519,9 +684,12 @@
     });
   }
 
+  // Rebuilt on every section switch: keeps the current variable when the new
+  // section has it too (flame length, static inputs), else picks the first.
   function buildVariableToggle() {
-    var keys = VARIABLE_ORDER.filter(function (key) { return !!getVariableSpec(key); });
-    currentVariable = keys[0];
+    var keys = variableOrder().filter(function (key) { return !!getVariableSpec(key); });
+    if (keys.indexOf(currentVariable) === -1) currentVariable = keys[0];
+    variableToggle.innerHTML = "";
     keys.forEach(function (key) {
       var btn = document.createElement("button");
       btn.type = "button";
@@ -586,8 +754,22 @@
       return;
     }
 
-    var evt = findEvent(eventSelect.value);
-    costModalEvent.textContent = evt ? trLabel(evt.label) : eventSelect.value;
+    // Extreme events: one event's expected burned area. Annual: expected
+    // annual burned area inside the AMB x 10 years (same horizon as the
+    // adaptation cost).
+    var annual = currentSection === "annual";
+    var scenarios = currentScenarios();
+    var fallbackLabels = annual ? ANNUAL_COST_SCENARIO_FALLBACK_LABELS : COST_SCENARIO_FALLBACK_LABELS;
+    var areaField = annual ? "expected_annual_burned_area_ha" : "expected_burned_area_ha";
+    var areaYears = annual ? 10 : 1;
+    costModalContext.textContent = annual ? t("annualContext") : t("eventContext");
+    costAreaHeader.textContent = annual ? t("areaHeaderAnnual") : t("areaHeaderEvent");
+    if (annual) {
+      costModalEvent.textContent = t("annualTarget");
+    } else {
+      var evt = findEvent(eventSelect.value);
+      costModalEvent.textContent = evt ? trLabel(evt.label) : eventSelect.value;
+    }
 
     var nbsAreaHa = manifest.overlays && manifest.overlays.collserola_pegs && manifest.overlays.collserola_pegs.area_ha;
     if (nbsAreaHa) {
@@ -600,12 +782,12 @@
     }
 
     costResultsTableBody.innerHTML = "";
-    COST_SCENARIO_KEYS.forEach(function (key) {
-      var scenario = evt && evt.scenarios && evt.scenarios[key];
-      var label = trLabel(scenario && scenario.label) || COST_SCENARIO_FALLBACK_LABELS[key];
+    Object.keys(fallbackLabels).forEach(function (key) {
+      var scenario = scenarios[key];
+      var label = trLabel(scenario && scenario.label) || fallbackLabels[key];
       var row = document.createElement("tr");
-      if (scenario && typeof scenario.expected_burned_area_ha === "number") {
-        var burnedAreaHa = scenario.expected_burned_area_ha;
+      if (scenario && typeof scenario[areaField] === "number") {
+        var burnedAreaHa = scenario[areaField] * areaYears;
         var economicCost = (suppressionCost + economicLoss) * burnedAreaHa;
         row.innerHTML =
           "<td>" + label + "</td>" +
@@ -691,10 +873,16 @@
       console.log("[carmine-viz] manifest loaded:", manifest);
       buildEventSelect();
       buildScenarioSelects();
+      buildSectionTabs();
       buildVariableToggle();
       buildOverlayToggle();
       buildCostEffectiveness();
       map.on("click", onMapClick);
+      // The swipe divider sits above Leaflet's whole map pane (popups
+      // included), so it would cut through the value table: hide it while
+      // a popup is open.
+      map.on("popupopen", function () { map.getContainer().classList.add("popup-open"); });
+      map.on("popupclose", function () { map.getContainer().classList.remove("popup-open"); });
       render();
     })
     .catch(function (err) {
